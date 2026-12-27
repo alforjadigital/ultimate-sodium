@@ -11,7 +11,7 @@ Made for [UltimateOTP](https://github.com/qtekfun/UltimateOTP), which needs to k
 | `sodium-android-<version>.aar` | Android 8.0 and later: `arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`, with 16 KB pages |
 | `sodium-jvm-<version>.jar` | Tests on the JVM, Linux x86-64: JNA finds the library in it |
 
-They hold the complete library and no Java or Kotlin code. The version is libsodium's and a number of our own: `1.0.23-1`.
+Each has a `.pom` next to it that declares its licence. They hold the complete library and no Java or Kotlin code. The version is libsodium's and a number of our own: `1.0.23-2`.
 
 ## How each version is built
 
@@ -24,7 +24,7 @@ They hold the complete library and no Java or Kotlin code. The version is libsod
 To check a file:
 
 ```sh
-gh attestation verify sodium-android-1.0.23-1.aar --repo qtekfun/ultimate-sodium
+gh attestation verify sodium-android-1.0.23-2.aar --repo qtekfun/ultimate-sodium
 ```
 
 ## Using it from Gradle
@@ -42,8 +42,8 @@ exclusiveContent {
 }
 
 // build.gradle.kts
-implementation("com.qtekfun.sodium:sodium-android:1.0.23-1@aar")
-testRuntimeOnly("com.qtekfun.sodium:sodium-jvm:1.0.23-1@jar")
+implementation("com.qtekfun.sodium:sodium-android:1.0.23-2@aar")
+testRuntimeOnly("com.qtekfun.sodium:sodium-jvm:1.0.23-2@jar")
 ```
 
 Pin the hashes with Gradle's dependency verification.

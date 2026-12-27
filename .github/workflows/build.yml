@@ -157,6 +157,7 @@ jobs:
           subject-path: |
             dist/*.aar
             dist/*.jar
+            dist/*.pom
 
       - name: Publish
         env:
