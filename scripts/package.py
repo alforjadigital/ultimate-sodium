@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Packs build/lib into build/dist: an AAR for Android and a JAR for tests on the JVM (Linux x86-64), with their SHA-256.
+"""Packs build/lib into build/dist: an AAR for Android and a JAR for tests on the JVM (Linux x86-64), each with its
+POM (what it is and its licence, for the tools that ask), and the SHA-256 of all.
 
 The same libraries always give the same files: fixed dates, order and permissions.
 """
@@ -20,6 +21,27 @@ MANIFEST = f"""<?xml version="1.0" encoding="utf-8"?>
     <uses-sdk android:minSdkVersion="{settings['MIN_SDK']}" />
 </manifest>
 """
+POM = """<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.qtekfun.sodium</groupId>
+  <artifactId>{name}</artifactId>
+  <version>{version}</version>
+  <packaging>{packaging}</packaging>
+  <name>{name}</name>
+  <description>The official libsodium, built from its signed source</description>
+  <url>https://github.com/qtekfun/ultimate-sodium</url>
+  <licenses>
+    <license>
+      <name>ISC</name>
+      <url>https://opensource.org/licenses/ISC</url>
+    </license>
+  </licenses>
+  <scm>
+    <url>https://github.com/qtekfun/ultimate-sodium</url>
+  </scm>
+</project>
+"""
 
 
 def pack(files):
@@ -29,7 +51,7 @@ def pack(files):
             entry = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
             entry.external_attr = 0o644 << 16
             entry.create_system = 3
-            entry.compress_type = zipfile.ZIP_DEFLATED
+            entry.compress_type = zipfile.ZIP_STORED  # Each zlib compresses in its own way.
             z.writestr(entry, content)
     return data.getvalue()
 
@@ -50,12 +72,14 @@ def main():
         "linux-x86-64/libsodium.so": (LIB / "linux-x86-64/libsodium.so").read_bytes(),
     }
     DIST.mkdir(parents=True, exist_ok=True)
-    for name, files in ((f"sodium-android-{VERSION}.aar", aar), (f"sodium-jvm-{VERSION}.jar", jar)):
-        data = pack(files)
-        digest = hashlib.sha256(data).hexdigest()
-        (DIST / name).write_bytes(data)
-        (DIST / f"{name}.sha256").write_text(f"{digest}  {name}\n")
-        print(digest, name, len(data))
+    for name, packaging, files in (("sodium-android", "aar", aar), ("sodium-jvm", "jar", jar)):
+        pom = POM.format(name=name, version=VERSION, packaging=packaging).encode()
+        for ending, data in ((packaging, pack(files)), ("pom", pom)):
+            file = f"{name}-{VERSION}.{ending}"
+            digest = hashlib.sha256(data).hexdigest()
+            (DIST / file).write_bytes(data)
+            (DIST / f"{file}.sha256").write_text(f"{digest}  {file}\n")
+            print(digest, file, len(data))
 
 
 if __name__ == "__main__":
