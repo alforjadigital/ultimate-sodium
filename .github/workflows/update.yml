@@ -1,4 +1,5 @@
 # Once a day: is there a new libsodium? If its signature is right, a pull request proposes it. A person merges it.
+# To try it, run it by hand on a branch with an older version: it proposes to that branch.
 name: New libsodium
 
 on:
@@ -25,7 +26,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: master
           persist-credentials: false
 
       # GitHub turns off the schedules of a public repository after 60 days without changes, and libsodium
@@ -50,8 +50,7 @@ jobs:
           NEW: ${{ steps.look.outputs.new }}
         run: |
           branch=libsodium-$NEW
-          base=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$base" --silent
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$GITHUB_SHA" --silent
           gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/version.conf" --silent \
             -f branch="$branch" -f message="feat: libsodium $NEW" -f content="$(base64 -w0 version.conf)" \
             -f sha="$(git rev-parse HEAD:version.conf)"
@@ -61,6 +60,6 @@ jobs:
             echo
             echo "Merging publishes the build. Read the changes first: this library keeps secrets."
           } > "$RUNNER_TEMP/body.md"
-          gh pr create --repo "$GITHUB_REPOSITORY" --base master --head "$branch" --title "feat: libsodium $NEW" --body-file "$RUNNER_TEMP/body.md"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base "$GITHUB_REF_NAME" --head "$branch" --title "feat: libsodium $NEW" --body-file "$RUNNER_TEMP/body.md"
           # What a workflow pushes starts no other workflow, except when asked for.
           gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
