@@ -5,8 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source ./version.conf
-# Ed25519 key of the author of libsodium, https://doc.libsodium.org/installation
-KEY=RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3
+# Public Ed25519 key of the author of libsodium, https://doc.libsodium.org/installation
+AUTHOR=RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3
 new=
 if [[ "${1:-}" == --new ]]; then new=1; SODIUM_VERSION=$2; fi
 [[ "$SODIUM_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version" >&2; exit 1; }
@@ -17,7 +17,7 @@ for f in "$name" "$name.minisig"; do
   curl -fsSL --proto '=https' --retry 5 --retry-all-errors --max-time 120 -o "build/dl/$f" \
     "https://github.com/jedisct1/libsodium/releases/download/$SODIUM_VERSION-RELEASE/$f"
 done
-trusted=$(minisign -V -Q -P "$KEY" -m "build/dl/$name")
+trusted=$(minisign -V -Q -P "$AUTHOR" -m "build/dl/$name")
 # The signed comment names the file: an old release cannot pass for a new one.
 [[ "$trusted" == *"file:$name"* ]] || { echo "the signature is of another file: $trusted" >&2; exit 1; }
 sum=$(sha256sum "build/dl/$name" | cut -d' ' -f1)
