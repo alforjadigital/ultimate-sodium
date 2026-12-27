@@ -1,0 +1,66 @@
+# Once a day: is there a new libsodium? If its signature is right, a pull request proposes it. A person merges it.
+name: New libsodium
+
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update
+
+jobs:
+  propose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          persist-credentials: false
+
+      # GitHub turns off the schedules of a public repository after 60 days without changes, and libsodium
+      # is quiet for longer than that: turning this one on again starts the count over.
+      - name: Keep the schedule on
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/update.yml/enable"
+
+      - name: Look
+        id: look
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends minisign
+          new=$(scripts/update.sh)
+          if [[ -n "$new" && -n "$(gh pr list --repo "$GITHUB_REPOSITORY" --head "libsodium-$new" --state all --json number --jq '.[].number')" ]]; then
+            echo "libsodium $new was already proposed"; new=
+          fi
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+
+      - name: Propose it
+        if: steps.look.outputs.new != ''
+        env:
+          NEW: ${{ steps.look.outputs.new }}
+        run: |
+          branch=libsodium-$NEW
+          base=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$base" --silent
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/version.conf" --silent \
+            -f branch="$branch" -f message="feat: libsodium $NEW" -f content="$(base64 -w0 version.conf)" \
+            -f sha="$(git rev-parse HEAD:version.conf)"
+          {
+            echo "The author's signature on the source is right. Its changes:"
+            echo "https://github.com/jedisct1/libsodium/releases/tag/$NEW-RELEASE"
+            echo
+            echo "Merging publishes the build. Read the changes first: this library keeps secrets."
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base master --head "$branch" --title "feat: libsodium $NEW" --body-file "$RUNNER_TEMP/body.md"
+          # What a workflow pushes starts no other workflow, except when asked for.
+          gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
