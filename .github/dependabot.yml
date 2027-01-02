@@ -4,5 +4,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A version just out may be withdrawn, or be malicious.
+    cooldown:
+      default-days: 3
     commit-message:
       prefix: "ci(deps)"
